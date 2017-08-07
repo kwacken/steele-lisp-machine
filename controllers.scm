@@ -9,10 +9,10 @@
 
 (define init-gc-controller (list (cons 'OSTATE 0)
 				 (cons 'NSTATE 0)
-				 (cons 'GCOP (gochan 1))))
+				 (cons 'SIGNALS (list (cons 'GCOP (gochan 1))))))
 (define init-eval-controller (list (cons 'OSTATE 0)
 				   (cons 'NSTATE 0)
-				   (cons 'STEP-EVAL (gochan 1))))
+				   (cons 'SIGNALS (list (cons 'STEP-EVAL (gochan 1))))))
 
 (define gc-controller-signals (append (list (assq 'CONN-I (alist-ref 'SIGNALS init-interbus))
 					    (assq 'CONN-EA (alist-ref 'SIGNALS init-interbus))
@@ -20,15 +20,23 @@
 					    (assq 'STEP-EVAL init-eval-controller))
 				      (append (alist-ref 'LOAD (alist-ref 'SIGNALS init-gc-registers))
 					      (alist-ref 'READ (alist-ref 'SIGNALS init-gc-registers)))))
-						   
-(define (gc-controller)
-  (let cycle ((controller init-gc-controller))
+
+(define (controller-cycle init updater)
+  (let cycle ((controller init))
     (gochan-select ((tick -> t ok) (if ok
-				       (let ((result (gc-controller-update controller)))
-					 (begin (print result)
-						(gochan-send done #t)
+				       (let ((result (updater controller)))
+					 (begin (gochan-send done #t)
 						(cycle result)))
-				       (print "done@gc-controller"))))))
+				       (print "Closed tick"))))))
+
+(define (gc-controller) (controller-cycle init-gc-controller gc-controller-update))
+(define (eval-controller) (controller-cycle init-eval-controller eval-controller-update))
+
+;; Update functions have...
+;; signals they need to put as high or low (that they control)
+;; signals and signals that cause them to move into a certain new state
+;; a freeze signal that can cause them to stay in ostate
+
 
 (define (gc-controller-update controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
@@ -57,8 +65,6 @@
 
 (define eval-microcode (list (cons 0 (cons 0 '(RDX+ LDX)))))
 
-
-
 (define eval-controller-signals (append (list (assq 'ET-LIT (alist-ref 'SIGNALS init-interbus))
 					      (assq 'EA-LIT (alist-ref 'SIGNALS init-interbus))
 					      (assq 'LIT (alist-ref 'SIGNALS init-interbus))
@@ -66,15 +72,6 @@
 					(append (alist-ref 'LOAD (alist-ref 'SIGNALS init-eval-registers))
 						(alist-ref 'READ (alist-ref 'SIGNALS init-eval-registers)))))
 						   
-(define (eval-controller)
-  (let cycle ((controller init-eval-controller))
-    (gochan-select ((tick -> t ok) (if ok
-				       (let ((result (eval-controller-update controller)))
-					 (begin (print result)
-						(gochan-send done #t)
-						(cycle result)))
-				       (print "done@eval-controller"))))))
-
 (define (eval-controller-update controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
 	 (step-eval (alist-ref 'STEP-EVAL controller))
