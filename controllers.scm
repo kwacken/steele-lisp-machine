@@ -37,6 +37,34 @@
 ;; signals and signals that cause them to move into a certain new state
 ;; a freeze signal that can cause them to stay in ostate
 
+;; nstate-modifier : Microword(-ostate) Signals -> Nstate
+(define (gc-nstate-modifier microword signals)
+  (let ((nstate (car code))
+	(code (cdr code)))
+    (if (in 'GCOP-DISP code)
+	(bitwise-ior nstate (gochan-recv (alist-ref 'GCOP signals)))
+	nstate)))
+
+(foldl (lambda (nstate signal) (if (in (car signal) microword)
+				   (bitwise-ior nstate (gochan-recv (cdr signal)))
+				   (begin (gochan-recv (cdr signal))
+					  nstate)))
+       nstate
+       signals)
+
+(define (updater stay-in-ostate? things-to-power nstate-modifier controller)
+  (let* ((ostate (alist-ref 'OSTATE controller))
+	 (signals (alist-ref 'SIGNALS controller))
+	 (code (alist-ref ostate (alist-ref 'MICROCODE controller))))
+    (begin (for-each (lambda (signal) (if (in (car signal) microword)
+					  (gochan-send (cdr signal) #t)
+					  (gochan-send (cdr signal) #f)))
+		     things-to-power)
+	   (if (apply or stay-in-ostate?)
+	       (begin (nstate-modifier code signals)
+		      controller)
+	       (list (cons 'OSTATE (nstate-modifier code signals))
+		     (cdr controller))))))
 
 (define (gc-controller-update controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
