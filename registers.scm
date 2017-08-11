@@ -87,6 +87,14 @@
 		 (cons 'C c)
 		 (cons 'SIGNALS signals)))))
 
+(map (lambda (reg) (if (eq? 'SIGNALS (car reg))
+		       reg
+		       (cons (car reg) (if (ld-)
+					   (gochan-recv e-bus-chan)
+					   (begin (gochan-recv e-bus-chan)
+						  (cdr reg))))))
+     init-eval-registers)
+					   
 
 ;;;;;;;;;;;;;;;;;;;;;; END EVAL-REGISTERS ;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;;;;;;;; GC-REGISTERS ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
