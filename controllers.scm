@@ -18,8 +18,8 @@
 					    (assq 'CONN-EA (alist-ref 'SIGNALS init-interbus))
 					    (assq 'CONN-ET (alist-ref 'SIGNALS init-interbus))
 					    (assq 'STEP-EVAL init-eval-controller))
-				      (append (alist-ref 'LOAD (alist-ref 'SIGNALS init-gc-registers))
-					      (alist-ref 'READ (alist-ref 'SIGNALS init-gc-registers)))))
+				      (append (get-read-signals init-gc-registers)
+					      (get-load-signals init-gc-registers))))
 
 (define (controller-cycle init updater)
   (let cycle ((controller init))
@@ -97,8 +97,8 @@
 					      (assq 'EA-LIT (alist-ref 'SIGNALS init-interbus))
 					      (assq 'LIT (alist-ref 'SIGNALS init-interbus))
 					      (assq 'GCOP init-gc-controller))
-					(append (alist-ref 'LOAD (alist-ref 'SIGNALS init-eval-registers))
-						(alist-ref 'READ (alist-ref 'SIGNALS init-eval-registers)))))
+					(append (get-load-signals init-eval-registers)
+						(get-read-signals init-eval-registers))))
 						   
 (define (eval-controller-update controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
