@@ -46,6 +46,7 @@
 				      '()
 				      (cons 'LDS (gochan 1)))))
 
+<<<<<<< HEAD
 ;; Helpers
 
 (define (get-read-signals registers)
@@ -58,6 +59,8 @@
 ;; End Helpers
 
 
+=======
+>>>>>>> f0d35709cf93b6cc48837f1338e916fd9dc103e6
 (define (eval-registers-cycle)
   (registers-cycle init-eval-registers init-e-bus))
 
