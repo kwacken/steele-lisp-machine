@@ -9,10 +9,15 @@
 
 (define init-gc-controller (list (cons 'OSTATE 0)
 				 (cons 'NSTATE 0)
-				 (cons 'SIGNALS (list (cons 'GCOP (gochan 1))))))
+				 (cons 'FREEZE (list (cons 'FREEZE (gochan 1))))
+				 (cons 'NSTATE-MOD (list (cons 'GCOP-DISP (gochan 1))))
+				 (cons 'MICROCODE (list))))
 (define init-eval-controller (list (cons 'OSTATE 0)
 				   (cons 'NSTATE 0)
-				   (cons 'SIGNALS (list (cons 'STEP-EVAL (gochan 1))))))
+				   (cons 'FREEZE (list (cons 'STEP-EVAL (gochan 1))
+						       (cons 'FREEZE (gochan 1))))
+				   (cons 'NSTATE-MOD (list))
+				   (cons 'MICROCODE (list))))
 
 (define gc-controller-signals (append (list (assq 'CONN-I (alist-ref 'SIGNALS init-interbus))
 					    (assq 'CONN-EA (alist-ref 'SIGNALS init-interbus))
@@ -37,35 +42,41 @@
 ;; signals and signals that cause them to move into a certain new state
 ;; a freeze signal that can cause them to stay in ostate
 
-;; nstate-modifier : Microword(-ostate) Signals -> Nstate
-(define (gc-nstate-modifier microword signals)
+;; stay-in-ostate? : Controller -> Boolean
+(define (stay-in-ostate? controller)
+  (let ((signals (alist-ref 'FREEZE controller)))
+    (ormap (lambda (signal) (if (eq? (car signal 'STEP-EVAL))
+				(not (gochan-recv (cdr signal)))
+				(gochan-recv (cdr signal))))
+	   signals)))
+
+;; nstate-modifier : Microword(-ostate) Controller -> Nstate
+(define (nstate-modifier microword controller)
   (let ((nstate (car code))
-	(code (cdr code)))
-    (if (in 'GCOP-DISP code)
-	(bitwise-ior nstate (gochan-recv (alist-ref 'GCOP signals)))
-	nstate)))
+	(code (cdr code))
+	(mods (alist-ref 'NSTATE-MOD controller)))
+    (foldl (lambda (nstate signal) (if (in (car signal) microword)
+				       (bitwise-ior nstate (gochan-recv (cdr signal)))
+				       (begin (gochan-recv (cdr signal))
+					      nstate)))
+	   nstate
+	   mods)))
 
-(foldl (lambda (nstate signal) (if (in (car signal) microword)
-				   (bitwise-ior nstate (gochan-recv (cdr signal)))
-				   (begin (gochan-recv (cdr signal))
-					  nstate)))
-       nstate
-       signals)
-
-(define (updater stay-in-ostate? things-to-power nstate-modifier controller)
+(define (updater stay-in-ostate? things-to-power controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
-	 (signals (alist-ref 'SIGNALS controller))
 	 (code (alist-ref ostate (alist-ref 'MICROCODE controller))))
     (begin (for-each (lambda (signal) (if (in (car signal) microword)
 					  (gochan-send (cdr signal) #t)
 					  (gochan-send (cdr signal) #f)))
 		     things-to-power)
-	   (if (apply or stay-in-ostate?)
-	       (begin (nstate-modifier code signals)
+	   (if (stay-in-ostate? controller)
+	       (begin (nstate-modifier code controller)
 		      controller)
-	       (list (cons 'OSTATE (nstate-modifier code signals))
+	       (list (cons 'OSTATE (nstate-modifier code controller))
 		     (cdr controller))))))
 
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (define (gc-controller-update controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
 	 (gcop (alist-ref 'GCOP controller))
