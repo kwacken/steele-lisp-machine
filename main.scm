@@ -36,6 +36,17 @@ Specifications:
               /Bus [Bus value] (Interbus)
         xRegister
 
+  - Eval-Controller
+    * OUT: LIT signals (interbus)
+    * OUT: READ signals (Eval-registers)
+    * OUT: LOAD signals (Eval-registers)
+    * IN:  FREEZE/STEP-EVAL (Exterior/GC-Controller)
+  - GC-Controller
+    * OUT: CONN signals (interbus)
+    * OUT: READ signals (GC-registers)
+    * OUT: LOAD signals (GC-registers)
+    * IN:  FREEZE (Exterior)
+    * IN:  GCOP-DISP (Eval Controller)
 |#
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

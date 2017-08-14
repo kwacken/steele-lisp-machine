@@ -1,8 +1,9 @@
+(require-extension gochan)
+(require-extension list-utils)
+
 (declare (unit controllers))
 (declare (uses interbus))
 (declare (uses registers))
-(require-extension gochan)
-(require-extension list-utils)
 
 (define gc-microcode (list (cons 0 (cons 1 '(RDP+ LDP)))
 			    (cons 1 (cons 0 '(RDP+ LDP STEP-EVAL)))))
@@ -11,13 +12,7 @@
 				 (cons 'NSTATE 0)
 				 (cons 'FREEZE (list (cons 'FREEZE (gochan 1))))
 				 (cons 'NSTATE-MOD (list (cons 'GCOP-DISP (gochan 1))))
-				 (cons 'MICROCODE (list))))
-(define init-eval-controller (list (cons 'OSTATE 0)
-				   (cons 'NSTATE 0)
-				   (cons 'FREEZE (list (cons 'STEP-EVAL (gochan 1))
-						       (cons 'FREEZE (gochan 1))))
-				   (cons 'NSTATE-MOD (list))
-				   (cons 'MICROCODE (list))))
+				 (cons 'MICROCODE gc-microcode)))
 
 (define gc-controller-signals (append (list (assq 'CONN-I (alist-ref 'SIGNALS init-interbus))
 					    (assq 'CONN-EA (alist-ref 'SIGNALS init-interbus))
@@ -26,21 +21,31 @@
 				      (append (get-read-signals init-gc-registers)
 					      (get-load-signals init-gc-registers))))
 
+
+(define eval-microcode (list (cons 0 (cons 0 '(RDX+ LDX)))))
+
+(define init-eval-controller (list (cons 'OSTATE 0)
+				   (cons 'NSTATE 0)
+				   (cons 'FREEZE (list (cons 'STEP-EVAL (gochan 1))
+						       (cons 'FREEZE (gochan 1))))
+				   (cons 'NSTATE-MOD (list))
+				   (cons 'MICROCODE eval-microcode)))
+
+(define eval-controller-signals (append (list (assq 'ET-LIT (alist-ref 'SIGNALS init-interbus))
+					      (assq 'EA-LIT (alist-ref 'SIGNALS init-interbus))
+					      (assq 'LIT (alist-ref 'SIGNALS init-interbus))
+					      (assq 'GCOP init-gc-controller))
+					(append (get-read-signals init-eval-registers)
+						(get-load-signals init-eval-registers))))
+
 (define (controller-cycle init updater)
   (let cycle ((controller init))
     (gochan-select ((tick -> t ok) (if ok
-				       (let ((result (updater controller)))
+				       (let ((result (updater things-to-power controller)))
 					 (begin (gochan-send done #t)
 						(cycle result)))
 				       (print "Closed tick"))))))
 
-(define (gc-controller-cycle) (controller-cycle init-gc-controller gc-controller-update))
-(define (eval-controller-cycle) (controller-cycle init-eval-controller eval-controller-update))
-
-;; Update functions have...
-;; signals they need to put as high or low (that they control)
-;; signals and signals that cause them to move into a certain new state
-;; a freeze signal that can cause them to stay in ostate
 
 ;; stay-in-ostate? : Controller -> Boolean
 (define (stay-in-ostate? controller)
@@ -62,7 +67,7 @@
 	   nstate
 	   mods)))
 
-(define (updater stay-in-ostate? things-to-power controller)
+(define (updater things-to-power controller)
   (let* ((ostate (alist-ref 'OSTATE controller))
 	 (code (alist-ref ostate (alist-ref 'MICROCODE controller))))
     (begin (for-each (lambda (signal) (if (in (car signal) microword)
@@ -75,61 +80,5 @@
 	       (list (cons 'OSTATE (nstate-modifier code controller))
 		     (cdr controller))))))
 
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-(define (gc-controller-update controller)
-  (let* ((ostate (alist-ref 'OSTATE controller))
-	 (gcop (alist-ref 'GCOP controller))
-	 (code   (alist-ref ostate gc-microcode))
-	 (nstate (car code))
-	 (microword (cdr code))
-	 (freeze #f))
-    (begin (for-each (lambda (signal) (if (in (car signal) microword)
-						 (gochan-send (cdr signal) #t)
-						 (gochan-send (cdr signal) #f)))
-		     gc-controller-signals)
-	   (if (in 'GCOP-DISP microword)
-	       (set! nstate (bitwise-ior (gochan-recv gcop)))
-	       (gochan-recv gcop))
-	   (if freeze
-	       (list (cons 'OSTATE ostate)
-		     (cons 'NSTATE nstate)
-		     (cons 'GCOP gcop))
-	       (list (cons 'OSTATE nstate)
-		     (cons 'NSTATE nstate)
-		     (cons 'GCOP gcop))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-
-(define eval-microcode (list (cons 0 (cons 0 '(RDX+ LDX)))))
-
-(define eval-controller-signals (append (list (assq 'ET-LIT (alist-ref 'SIGNALS init-interbus))
-					      (assq 'EA-LIT (alist-ref 'SIGNALS init-interbus))
-					      (assq 'LIT (alist-ref 'SIGNALS init-interbus))
-					      (assq 'GCOP init-gc-controller))
-					(append (get-load-signals init-eval-registers)
-						(get-read-signals init-eval-registers))))
-						   
-(define (eval-controller-update controller)
-  (let* ((ostate (alist-ref 'OSTATE controller))
-	 (step-eval (alist-ref 'STEP-EVAL controller))
-	 (code   (alist-ref ostate eval-microcode))
-	 (nstate (car code))
-	 (microword (cdr code))
-	 (freeze #f))
-    (begin (if (or freeze (not (gochan-recv step-eval)))
-	       (begin (for-each (lambda (signal) (gochan-send (cdr signal) #f))
-				eval-controller-signals)
-		      (list (cons 'OSTATE ostate)
-			    (cons 'NSTATE nstate)
-			    (cons 'STEP-EVAL step-eval)))
-	       (begin (for-each (lambda (signal) (if (in (car signal) microword)
-						 (gochan-send (cdr signal) #t)
-						 (gochan-send (cdr signal) #f)))
-				eval-controller-signals)
-		      (list (cons 'OSTATE nstate)
-			    (cons 'NSTATE nstate)
-			    (cons 'STEP-EVAL step-eval)))))))
-  
-
+(define (gc-controller-cycle) (controller-cycle init-gc-controller updater))
+(define (eval-controller-cycle) (controller-cycle init-eval-controller updater))
