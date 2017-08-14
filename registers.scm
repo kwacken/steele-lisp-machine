@@ -4,7 +4,7 @@
 (require-extension gochan)
 
 
-:; Register is a: Symbol Word (list (Symbol . Chan))...
+;; Register is a: Symbol Word (list (Symbol . Chan))...
 
 ;;;;;;;;;;;;;;;;;;;;;;;; EVAL-REGISTERS ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -37,35 +37,37 @@
 				      '()
 				      (cons 'RDQ (gochan 1))
 				      (cons 'LDQ (gochan 1)))
-				(cons 'R (cons 0 0)
+				(list 'R (cons 0 0)
 				      '()
 				      (cons 'RDR (gochan 1))
 				      (cons 'LDR (gochan 1)))
-				(cons 'S (cons 0 0)
+				(list 'S (cons 0 0)
 				      '()
 				      '()
 				      (cons 'LDS (gochan 1)))))
 
-<<<<<<< HEAD
 ;; Helpers
 
 (define (get-read-signals registers)
   (foldl (lambda (b x) (cons (caddr x) (cons (cadddr x) b))) '() registers))
 
-(define (get-load-signals registers)
+(define (get-read-only-signals registers)
+  (map (lambda (x) (cadddr x)) registers))
+
+(define (get-inc-signals registers)
   (map (lambda (x) (caddr x)) registers))
+
+(define (get-load-signals registers)
+  (map (lambda (x) (caddddr x)) registers))
 
 
 ;; End Helpers
 
-
-=======
->>>>>>> f0d35709cf93b6cc48837f1338e916fd9dc103e6
 (define (eval-registers-cycle)
-  (registers-cycle init-eval-registers init-e-bus))
+  (registers-cycle init-eval-registers (cdr (alist-ref 'E init-interbus))))
 
 (define (gc-registers-cycle)
-  (registers-cycle init-gc-registers init-g-bus))
+  (registers-cycle init-gc-registers (cdr (alist-ref 'G init-interbus))))
 
 (define (registers-cycle init-registers bus)
   (let cycle ((registers init-registers))
@@ -77,7 +79,7 @@
 				       (print "done@register"))))))
 
 (define (register-inc-signals registers bus)
-  (for-each (lambda (register) (if (and (not (empty? (caddr register)))
+  (for-each (lambda (register) (if (and (not (null-list? (caddr register)))
 					(gochan-recv (cdr (caddr register))))
 				   (gochan-send bus (cons (caadr register)
 							  (+ 1 (cdadr register))))
@@ -86,7 +88,7 @@
 
 ;; LoR -> ()
 (define (register-read-signals registers bus)
-  (for-each (lambda (register) (if (and (not (empty? (cadddr register)))
+  (for-each (lambda (register) (if (and (not (null-list? (cadddr register)))
 					(gochan-recv (cdr (cadddr register))))
 				   (gochan-send bus (cadr register))
 				   (gochan-send bus (cons 0 0))))
@@ -98,7 +100,7 @@
 
 ;; LoR -> LoR
 (define (register-load-signals registers bus)
-  (map (lambda (register) (if (and (not (empty? (caddddr register)))
+  (map (lambda (register) (if (and (not (null-list? (caddddr register)))
 				   (gochan-recv (cdr (caddddr register))))
 			      (build-register (car register) (gochan-recv bus) (cddr register))
 			      (begin (gochan-recv bus) register)))

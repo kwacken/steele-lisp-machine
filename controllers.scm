@@ -29,8 +29,8 @@
 						(cycle result)))
 				       (print "Closed tick"))))))
 
-(define (gc-controller) (controller-cycle init-gc-controller gc-controller-update))
-(define (eval-controller) (controller-cycle init-eval-controller eval-controller-update))
+(define (gc-controller-cycle) (controller-cycle init-gc-controller gc-controller-update))
+(define (eval-controller-cycle) (controller-cycle init-eval-controller eval-controller-update))
 
 ;; Update functions have...
 ;; signals they need to put as high or low (that they control)
@@ -44,13 +44,6 @@
     (if (in 'GCOP-DISP code)
 	(bitwise-ior nstate (gochan-recv (alist-ref 'GCOP signals)))
 	nstate)))
-
-(foldl (lambda (nstate signal) (if (in (car signal) microword)
-				   (bitwise-ior nstate (gochan-recv (cdr signal)))
-				   (begin (gochan-recv (cdr signal))
-					  nstate)))
-       nstate
-       signals)
 
 (define (updater stay-in-ostate? things-to-power nstate-modifier controller)
   (let* ((ostate (alist-ref 'OSTATE controller))

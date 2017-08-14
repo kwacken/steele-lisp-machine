@@ -41,7 +41,7 @@
 
 ;; END HELPERS
 
-(define (interbus)
+(define (interbus-cycle)
   (let cycle ((interbus init-interbus))
     (gochan-select ((tick -> t ok) (if ok
 				       (let ((result (interbus-update interbus)))
