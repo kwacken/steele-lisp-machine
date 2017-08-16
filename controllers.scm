@@ -5,6 +5,9 @@
 (declare (uses interbus))
 (declare (uses registers))
 
+(define controllers-done (gochan 0))
+(define controllers-tick (gochan 0))
+
 (define gc-microcode (list (cons 0 (cons 1 '(RDP+ LDP)))
 			    (cons 1 (cons 0 '(RDP+ LDP STEP-EVAL)))))
 
@@ -40,11 +43,11 @@
 
 (define (controller-cycle init updater)
   (let cycle ((controller init))
-    (gochan-select ((tick -> t ok) (if ok
-				       (let ((result (updater things-to-power controller)))
-					 (begin (gochan-send done #t)
-						(cycle result)))
-				       (print "Closed tick"))))))
+    (gochan-select ((controllers-tick -> t ok) (if ok
+						   (let ((result (updater things-to-power controller)))
+						     (begin (gochan-send controllers-done #t)
+							    (cycle result)))
+						   (print "Closed tick"))))))
 
 
 ;; stay-in-ostate? : Controller -> Boolean

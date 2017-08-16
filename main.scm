@@ -51,11 +51,6 @@ Specifications:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define tick (gochan 0))
-(define done (gochan 0))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 
 (define (word-or word1 word2)
   (cons (bitwise-ior (car word1) (car word2))
@@ -74,9 +69,14 @@ Specifications:
 
 (define (main)
   (let cycle ((x 1))
-    (begin (for-each (lambda (x) (gochan-send tick #t)) task-names)
-	   (for-each (lambda (x) (gochan-recv done))
-		     (list evaler gcer gc-reger eval-reger interbuser))
+    (begin (for-each (lambda (x) (gochan-send x #t))
+		     (list controllers-tick controllers-tick
+			   registers-tick registers-tick
+			   interbus-tick)
+	   (for-each (lambda (x) (gochan-recv x))
+		     (list controllers-done controllers-done
+			   registers-done registers-done
+			   interbus-done))
 	   (print x)
 	   (cycle (+ x 1)))))
 

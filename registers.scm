@@ -2,9 +2,12 @@
 (declare (uses interbus))
 
 (require-extension gochan)
+(require-extension test)
 
+(define registers-tick (gochan 0))
+(define registers-done (gochan 0))
 
-;; Register is a: Symbol Word (list (Symbol . Chan))...
+;; Register is a: Symbol Word Inc-Signal Read-Signal Load-Signal..
 
 ;;;;;;;;;;;;;;;;;;;;;;;; EVAL-REGISTERS ;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -48,9 +51,26 @@
 
 ;; Helpers
 
+;; get-read-signals : List-of Registers -> List-of Signals
+;; Get a list of inc and read signals from the given registers
 (define (get-read-signals registers)
   (foldl (lambda (b x) (cons (caddr x) (cons (cadddr x) b))) '() registers))
 
+(define test-registers (list (list 'T1 (cons 0 0)
+				   (cons 'INC1 1)
+				   (cons 'RDT1 1)
+				   (cons 'LDT1 1))
+			     (list 'T2 (cons 0 0)
+				   '()
+				   (cons 'RDT2 2)
+				   (cons 'LDT2 2)))
+(test-group "get-read-signals"
+	    (test (get-read-signals '()) ())
+	    (test (get-read-signals test-registers)
+		  (list '() (cons 'RDT2 2) (cons 'INC1 1) (cons 'RDT1 1))))
+
+;; get-read-only-signals : List-of Registers -> List-of Signals
+;; Get the *read* signals *only* (no inc)
 (define (get-read-only-signals registers)
   (map (lambda (x) (cadddr x)) registers))
 
@@ -60,6 +80,11 @@
 (define (get-load-signals registers)
   (map (lambda (x) (caddddr x)) registers))
 
+(test-group "get-x-signals"
+	    (test (get-read-only-signals test-registers)
+		  (list (cons 'RDT1 1) (cons 'RDT2 2)))
+	    (test (get-load-signals test-registers)
+		  (list (cons 'LDT1 1) (cons 'LDT2 2))))
 
 ;; End Helpers
 
@@ -71,10 +96,10 @@
 
 (define (registers-cycle init-registers bus)
   (let cycle ((registers init-registers))
-    (gochan-select ((tick -> t ok) (if ok
+    (gochan-select ((registers-tick -> t ok) (if ok
 				       (let ((result (registers-update registers bus)))
 					 (begin (print result)
-						(gochan-send done #t)
+						(gochan-send registers-done #t)
 						(cycle result)))
 				       (print "done@register"))))))
 
