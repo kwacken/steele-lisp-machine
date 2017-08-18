@@ -1,10 +1,11 @@
 (require-extension gochan)
-(require-extension list-utils)
+
 
 (declare (uses controllers))
 (declare (uses registers))
 (declare (uses interbus))
-
+(declare (uses util))
+(declare (uses external))
 
 
 #|
@@ -52,18 +53,12 @@ Specifications:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 
-(define (word-or word1 word2)
-  (cons (bitwise-ior (car word1) (car word2))
-	(bitwise-ior (cdr word1) (cdr word2))))
-	     
-(define (in item list)
-  (ormap (lambda (x) (equal? item x)) list))
-
 (define evaler (thread-start! eval-controller-cycle))
 (define gcer (thread-start! gc-controller-cycle))
 (define gc-reger (thread-start! gc-registers-cycle))
 (define eval-reger (thread-start! eval-registers-cycle))
 (define interbuser (thread-start! interbus-cycle))
+(define external (thread-start! external-cycle))
 
 (define task-names '(interbus eval-registers gc-registers gc-controller eval-controller))
 
@@ -72,11 +67,11 @@ Specifications:
     (begin (for-each (lambda (x) (gochan-send x #t))
 		     (list controllers-tick controllers-tick
 			   registers-tick registers-tick
-			   interbus-tick)
+			   interbus-tick external-tick))
 	   (for-each (lambda (x) (gochan-recv x))
 		     (list controllers-done controllers-done
 			   registers-done registers-done
-			   interbus-done))
+			   interbus-done external-done))
 	   (print x)
 	   (cycle (+ x 1)))))
 

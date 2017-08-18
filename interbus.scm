@@ -1,7 +1,9 @@
 (declare (unit interbus))
 (declare (uses registers))
+(declare (uses util))
 
 (require-extension gochan)
+(require-extension test)
 
 (define interbus-tick (gochan 0))
 (define interbus-done (gochan 0))
@@ -33,30 +35,30 @@
 
 (test-group "update-bus"
 	    (test (cons 0 0) (update-bus (cons (cons 0 0) (gochan 0)) '()))
-	    (test (cons 1 2) (update-bus (cons (cons 0 0) (gochan 2)) '(test1 test2))))
+	    (test (cons 1 2) (update-bus (cons (cons 0 0) test-channel-update-bus) '(test1 test2))))
 
 ;; lit-set : Word Bool Bool Pos-Int -> Word
 ;; Create a Word based on the given Word, Booleans, and Pos-Integer
 (define (lit-set word et-lit ea-lit lit)
   (cond [(and ea-lit et-lit) (cons lit (* 2 lit))]
-	[ea-lit (cons (caar word) (* 2 lit))]
-	[et-lit (cons lit (cdar word))]
+	[ea-lit (cons (car word) (* 2 lit))]
+	[et-lit (cons lit (cdr word))]
 	[else word]))
 
 (test-group "lit-set"
 	    (test (lit-set (cons 2 3) #f #f 2) (cons 2 3))
 	    (test (lit-set (cons 2 0) #f #t 2) (cons 2 4))
-	    (test (lit-set (cons 0 2) #t #f 2) (cons 4 2))
+	    (test (lit-set (cons 0 2) #t #f 2) (cons 2 2))
 	    (test (lit-set (cons 1 1) #t #t 2) (cons 2 4)))
 
 ;; conn-set : Word Word Bool Bool Bool -> (Word . Word)
 ;; Create a pair of Words that are to be or-ed with the e and g buses
 (define (conn-set e-word g-word conn-i conn-et conn-ea)
-  (cond [(and conn-ea conn-et) (cons g-word e-word)]
-	[conn-ea (cons (cons 0 (cdr g-word))
-		       (cons 0 (cdr e-word)))]
-	[conn-et (cons (cons (car g-word) 0)
-		       (cons (car e-word) 0))]
+  (cond [(and conn-ea conn-et) (cons e-word g-word)]
+	[conn-ea (cons (cons 0 (cdr e-word))
+		       (cons 0 (cdr g-word)))]
+	[conn-et (cons (cons (car e-word) 0)
+		       (cons (car g-word) 0))]
 	[conn-i  (cons (cons 0 0)
 		       (cons 1 1))]
 	[else (cons (cons 0 0)
@@ -65,7 +67,7 @@
 (test-group "conn-set"
 	    (test (conn-set (cons 3 3) (cons 2 2) #f #t #t) (cons (cons 3 3) (cons 2 2)))
 	    (test (conn-set (cons 3 3) (cons 2 2) #f #f #f) (cons (cons 0 0) (cons 0 0)))
-	    (test (conn-set (cons 3 3) (cons 2 2) #f #t #f) (cons (cons 2 0) (cons 3 0)))
+	    (test (conn-set (cons 3 3) (cons 2 2) #f #t #f) (cons (cons 3 0) (cons 2 0)))
 	    (test (conn-set (cons 3 3) (cons 3 2) #f #f #t) (cons (cons 0 3) (cons 0 2))))
 
 (define (update-registers bus load-signals)
@@ -77,7 +79,7 @@
   (let cycle ((interbus init-interbus))
     (gochan-select ((interbus-tick -> t ok) (if ok
 				       (let ((result (interbus-update interbus)))
-					 (begin (print result)
+					 (begin (print "Interbus done!")
 						(gochan-send interbus-done #t)
 						(cycle result)))
 				       (print "done@interbus"))))))
