@@ -3,6 +3,7 @@
 (declare (uses util))
 
 (require-extension gochan)
+(import (chicken string))
 (require-extension test)
 
 (define interbus-tick (gochan 0))
@@ -77,9 +78,10 @@
 
 (define (interbus-cycle)
   (let cycle ((interbus init-interbus))
-    (gochan-select ((interbus-tick -> t ok) (if ok
+    (gochan-select ((interbus-tick -> t ok) (if (not ok)
 				       (let ((result (interbus-update interbus)))
-					 (begin (print "Interbus done!")
+					 (begin (print (conc "  bus   E=" (word->string (car (alist-ref 'E result)))
+				      "  G=" (word->string (car (alist-ref 'G result)))))
 						(gochan-send interbus-done #t)
 						(cycle result)))
 				       (print "done@interbus"))))))

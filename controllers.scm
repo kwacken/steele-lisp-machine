@@ -1,5 +1,6 @@
 (require-extension gochan)
 (require-extension list-utils)
+(import (chicken string))
 
 (declare (unit controllers))
 (declare (uses interbus))
@@ -79,9 +80,9 @@
 
 (define (controller-cycle name init updater things-to-power)
   (let cycle ((controller init))
-    (gochan-select ((controllers-tick -> t ok) (if ok
+    (gochan-select ((controllers-tick -> t ok) (if (not ok)
 						   (let ((result (updater things-to-power controller)))
-						     (begin (print name " done!")
+						     (begin (print (conc "  " name " state=" (alist-ref 'OSTATE result)))
 						            (gochan-send controllers-done #t)
 							    (cycle result)))
 						   (print "Closed tick"))))))

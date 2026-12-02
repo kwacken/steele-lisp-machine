@@ -3,6 +3,7 @@
 (declare (uses util))
 
 (require-extension gochan)
+(import (chicken string))
 (require-extension test)
 
 (define registers-tick (gochan 0))
@@ -97,12 +98,18 @@
 
 (define (registers-cycle init-registers bus)
   (let cycle ((registers init-registers))
-    (gochan-select ((registers-tick -> t ok) (if ok
+    (gochan-select ((registers-tick -> t ok) (if (not ok)
 				       (let ((result (registers-update registers bus)))
-					 (begin (print "Register done!")
+					 (begin (print-registers result)
 						(gochan-send registers-done #t)
 						(cycle result)))
 				       (print "done@register"))))))
+
+;; print-registers : LoR -> Void
+(define (print-registers registers)
+  (print (apply conc "  regs "
+		(map (lambda (r) (conc " " (car r) "=" (word->string (cadr r))))
+		     registers))))
 
 (define (register-inc-signals registers bus)
   (for-each (lambda (register) (if (and (not (eq? (caddr register) '()))

@@ -1,4 +1,6 @@
 (require-extension gochan)
+(import srfi-18)
+(import (chicken process-context))
 
 
 (declare (uses controllers))
@@ -62,21 +64,26 @@ Specifications:
 
 (define task-names '(interbus eval-registers gc-registers gc-controller eval-controller))
 
+;; Usage: ./main [cycles]   (default 10)
+(define max-cycles
+  (let ((args (command-line-arguments)))
+    (or (and (pair? args) (string->number (car args))) 10)))
+
 (define (main)
   (let cycle ((x 1))
-    (begin (for-each (lambda (x) (gochan-send x #t))
-		     (list controllers-tick controllers-tick
-			   registers-tick registers-tick
-			   interbus-tick external-tick))
-	   (for-each (lambda (x) (gochan-recv x))
-		     (list controllers-done controllers-done
-			   registers-done registers-done
-			   interbus-done external-done))
-	   (print x)
-	   (cycle (+ x 1)))))
+    (when (<= x max-cycles)
+      (print "-- cycle " x " --")
+      (for-each (lambda (x) (gochan-send x #t))
+		(list controllers-tick controllers-tick
+		      registers-tick registers-tick
+		      interbus-tick external-tick))
+      (for-each (lambda (x) (gochan-recv x))
+		(list controllers-done controllers-done
+		      registers-done registers-done
+		      interbus-done external-done))
+      (cycle (+ x 1)))))
 
 (main)
-(print (cdar signals-to-send))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

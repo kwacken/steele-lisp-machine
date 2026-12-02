@@ -11,10 +11,9 @@
 
 (define (external-cycle)
   (let cycle ()
-    (gochan-select ((external-tick -> t ok) (if ok
+    (gochan-select ((external-tick -> t ok) (if (not ok)
 						(begin (gochan-send (car FREEZE) #f)
 						       (gochan-send (cadr FREEZE) #f)
-						       (print "Done external")
 						       (gochan-send external-done #t)
 						       (cycle))
 						(print "Closed external"))))))
